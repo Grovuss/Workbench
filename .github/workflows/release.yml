@@ -58,6 +58,12 @@ jobs:
 
       - run: npm run build
 
+      # Spotlight indexing the DMG while it's being built makes files vanish from it and its volume
+      # refuse to detach ("No such file or directory: .../.background/background.tiff").
+      - name: Turn off Spotlight
+        if: runner.os == 'macOS'
+        run: sudo mdutil -a -i off || true
+
       # Packaging on GitHub's Mac runners fails now and then for no reason of ours, so it gets three tries.
       - name: Package
         shell: bash
@@ -65,6 +71,12 @@ jobs:
           for attempt in 1 2 3; do
             npx electron-builder ${{ matrix.flags }} --publish never && exit 0
             echo "Packaging failed (attempt $attempt)"
+            # A DMG volume left mounted makes the next try mount as "Workbench x.y.z 1" and fail the same way.
+            if [ "$RUNNER_OS" = "macOS" ]; then
+              for volume in /Volumes/Workbench*; do
+                [ -d "$volume" ] && hdiutil detach "$volume" -force || true
+              done
+            fi
             rm -rf release
             sleep 15
           done
