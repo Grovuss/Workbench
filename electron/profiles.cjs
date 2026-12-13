@@ -56,7 +56,7 @@ async function rebuildList() {
 const RECOVERED_NAME = /^Recovered profile \d+$/;
 
 /**
- * One entry per id. Before 0.7.15, a first-run create could rebuild the missing list from the new,
+ * One entry per id. Before 0.7.16, a first-run create could rebuild the missing list from the new,
  * empty folder and save a guessed vanilla entry ahead of the real one under the same id. Every
  * change since went to that first entry, so it's kept, with the real entry's name and version.
  */
