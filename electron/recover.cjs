@@ -91,6 +91,10 @@ async function realLoaderVersion(loader, mcVersion, found) {
   return (match ?? list.find((v) => v.stable) ?? list[0])?.version ?? null;
 }
 
+/**
+ * A folder's Minecraft version and loader, from its logs, then its mods. `sure` is false when the
+ * Minecraft version is a stand-in (the latest release) because nothing in the folder named one.
+ */
 async function guess(dir) {
   let found = await fromLogs(dir).catch(() => null);
   if (!found) {
@@ -100,13 +104,14 @@ async function guess(dir) {
     const loader = modrinth?.loader && !modrinth.tied ? modrinth.loader : fromJars;
     found = { loader: loader ?? 'vanilla', mcVersion: modrinth?.mcVersion ?? null, loaderVersion: null };
   }
+  const sure = Boolean(found.mcVersion);
   if (!found.mcVersion) found.mcVersion = (await getManifest().catch(() => null))?.latest?.release ?? '1.21.1';
   if (found.loader !== 'vanilla') {
     const loaderVersion = await realLoaderVersion(found.loader, found.mcVersion, found.loaderVersion);
-    if (loaderVersion) return { ...found, loaderVersion };
-    return { mcVersion: found.mcVersion, loader: 'vanilla', loaderVersion: null };
+    if (loaderVersion) return { ...found, loaderVersion, sure };
+    return { mcVersion: found.mcVersion, loader: 'vanilla', loaderVersion: null, sure: false };
   }
-  return { ...found, loaderVersion: null };
+  return { ...found, loaderVersion: null, sure };
 }
 
 /** Profile entries for every folder in profiles/, from their snapshots or a best guess. */
@@ -126,10 +131,11 @@ async function rebuild() {
       // No snapshot: guess below.
     }
     const stat = await fsp.stat(dir).catch(() => null);
+    const { sure, ...version } = await guess(dir);
     list.push({
       id,
       name: null,
-      ...(await guess(dir)),
+      ...version,
       createdAt: (stat?.birthtime ?? new Date()).toISOString(),
       lastPlayedAt: null,
     });
@@ -141,4 +147,4 @@ async function rebuild() {
   return list;
 }
 
-module.exports = { SNAPSHOT, rebuild };
+module.exports = { SNAPSHOT, rebuild, guess, realLoaderVersion };

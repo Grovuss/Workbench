@@ -20,6 +20,7 @@ const usercount = require('./usercount.cjs');
 const { exportServerPack } = require('./serverpack.cjs');
 const { ping } = require('./ping.cjs');
 const packs = require('./packs.cjs');
+const launchers = require('./launchers.cjs');
 const paths = require('./paths.cjs');
 const { titleBarOverlay } = require('./titlebar.cjs');
 const auth = require('./auth.cjs');
@@ -380,6 +381,17 @@ function registerIpc() {
     return canceled ? null : runImport((progress) => packs.importPack(filePaths[0], progress));
   });
   handle('packs:importFile', (_e, filePath) => runImport((progress) => packs.importPack(String(filePath), progress)));
+  handle('launchers:scan', () => launchers.scan());
+  handle('launchers:scanFolder', async (e) => {
+    const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), {
+      title: 'Choose a folder of instances',
+      properties: ['openDirectory'],
+    });
+    return canceled ? null : launchers.scan(filePaths[0]);
+  });
+  handle('launchers:import', (_e, ids) =>
+    runImport((progress) => launchers.importInstances(Array.isArray(ids) ? ids.slice(0, 200).map(String) : [], progress)),
+  );
   handle('packs:export', async (e, id, include) => {
     const profile = await profiles.get(id);
     const { canceled, filePath } = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), {

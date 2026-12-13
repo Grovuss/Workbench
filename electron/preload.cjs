@@ -153,6 +153,11 @@ contextBridge.exposeInMainWorld('workbench', {
     importFile: (filePath) => invoke('packs:importFile', filePath),
     export: (id, include) => invoke('packs:export', id, include),
   },
+  launchers: {
+    scan: () => invoke('launchers:scan'),
+    scanFolder: () => invoke('launchers:scanFolder'),
+    import: (ids) => invoke('launchers:import', ids),
+  },
   // Dropped files carry no path in the renderer; Electron resolves it here.
   pathForFile: (file) => webUtils.getPathForFile(file),
   loaders: {

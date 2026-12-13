@@ -128,6 +128,33 @@ export interface MissingPackFile {
   reason: 'author' | 'unsupported';
 }
 
+/** A profile found in another launcher's folders (see launchers.cjs). */
+export interface LauncherInstance {
+  id: string;
+  launcher: 'modrinth' | 'curseforge' | 'other';
+  name: string;
+  path: string;
+  mcVersion: string | null;
+  loader: Loader | null;
+  loaderVersion: string | null;
+  mods: number;
+  worlds: number;
+  lastPlayed: string | null;
+  /** Worked out from logs or mods instead of read from the launcher; 'unsure' when nothing named a version. */
+  guessed: 'guessed' | 'unsure' | null;
+  /** E.g. a different loader version than the original, which isn't available. */
+  note: string | null;
+  /** Why it can't be imported; null when it can. */
+  problem: string | null;
+  /** Already copied into a Workbench profile. */
+  imported: boolean;
+}
+
+export interface LauncherImportResult {
+  profiles: Profile[];
+  failed: { name: string; error: string }[];
+}
+
 export interface ImportResult {
   profile: Profile;
   missing: MissingPackFile[];
@@ -248,6 +275,8 @@ export interface Profile extends VersionSelection {
   group: string | null;
   /** Shown in the sidebar for quick access. */
   pinned: boolean;
+  /** The other launcher's folder this profile was copied from. */
+  importedFrom?: string | null;
   /** The Modrinth modpack this profile was installed from. */
   pack: { projectId: string; versionId: string; versionNumber: string; title: string } | null;
 }
@@ -592,6 +621,14 @@ export interface WorkbenchApi {
     importFile(filePath: string): Promise<ImportResult>;
     /** Opens a save dialog; resolves to the written path, or null if canceled. */
     export(profileId: string, include: ExportItem[]): Promise<string | null>;
+  };
+  launchers: {
+    /** Modrinth App and CurseForge profiles in their usual folders. */
+    scan(): Promise<LauncherInstance[]>;
+    /** Asks for a folder and scans it; null if canceled. */
+    scanFolder(): Promise<LauncherInstance[] | null>;
+    /** Copies scanned instances into new profiles. */
+    import(ids: string[]): Promise<LauncherImportResult>;
   };
   /** Absolute path of a file dropped onto the window. */
   pathForFile(file: File): string;
