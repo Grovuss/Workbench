@@ -53,7 +53,34 @@ async function rebuildList() {
   }
 }
 
-const load = async () => (await readJson(file(), [], { recover: rebuildList })).map(normalize);
+const RECOVERED_NAME = /^Recovered profile \d+$/;
+
+/**
+ * One entry per id. Before 0.7.15, a first-run create could rebuild the missing list from the new,
+ * empty folder and save a guessed vanilla entry ahead of the real one under the same id. Every
+ * change since went to that first entry, so it's kept, with the real entry's name and version.
+ */
+function dedupe(list) {
+  const byId = new Map();
+  for (const p of list) {
+    const first = byId.get(p.id);
+    if (!first) {
+      byId.set(p.id, p);
+      continue;
+    }
+    // The guess is always vanilla; one that isn't any more was changed on purpose.
+    const guessed = first.loader === 'vanilla';
+    byId.set(p.id, {
+      ...first,
+      ...(RECOVERED_NAME.test(first.name ?? '') ? { name: p.name } : {}),
+      ...(guessed ? { mcVersion: p.mcVersion, loader: p.loader, loaderVersion: p.loaderVersion } : {}),
+      createdAt: p.createdAt ?? first.createdAt,
+    });
+  }
+  return [...byId.values()];
+}
+
+const load = async () => dedupe((await readJson(file(), [], { recover: rebuildList })).map(normalize));
 
 // What each profile's snapshot last held, so unchanged ones aren't rewritten.
 const snapshots = new Map();
@@ -121,8 +148,10 @@ async function create({ name, ...selection }) {
       createdAt: new Date().toISOString(),
       lastPlayedAt: null,
     });
-    await fsp.mkdir(gameDir(profile.id), { recursive: true });
+    // Read the list before making the folder: on a first run there's no list yet, and rebuilding
+    // it would find the new, empty folder and add a guessed (vanilla, latest) entry under this id.
     const all = await load();
+    await fsp.mkdir(gameDir(profile.id), { recursive: true });
     await copySharedOptions(all, profile.id).catch(() => {});
     all.push(profile);
     await save(all);
